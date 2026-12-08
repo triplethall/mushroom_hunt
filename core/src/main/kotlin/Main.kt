@@ -74,7 +74,7 @@ class Main : Game() {
                 for (c in 'а'..'я') append(c)   // строчные
                 for (c in 'А'..'Я') append(c)   // прописные
                 append("ёЁ")                    // ё — отдельно от блока
-                append("«»—–−…→№°")             // ёлочки, тире, стрелка из правил
+                append("«»—–−…←→№°")             // знаки текста, правил и навигационные стрелки
             }
         }
         cyrillicFont = fontGenerator!!.generateFont(fontParams)
