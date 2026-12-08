@@ -21,6 +21,12 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
     private val shapeRenderer = ShapeRenderer()
     private val player = Player()
 
+    // Переменные для логов
+    private var logsVisible = false
+    private lateinit var btnLogs: GameButton
+    private val logMessages = mutableListOf<String>()
+    private val maxLogs = 5
+
     init {
         game.gameState.ingame = true
     }
@@ -32,22 +38,50 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
 
     // функция показа
     override fun show() {
-        Gdx.input.inputProcessor = stage // Оживляем кнопку
+        Gdx.input.inputProcessor = stage
 
         val root = Table()
         root.setFillParent(true)
-        // -------------
         root.top().left()
-        root.pad(16f) // внешний отступ от слова padded
-        // Тут мы делаем положение и отступ кнопки возврата в меню
-        stage.addActor(root) // Добавили кноаку полностью
-
+        root.pad(16f)
+        stage.addActor(root)
 
         val btnOptions = GameButton(Localization["game.options"], game.skin)
         btnOptions.onClick = { stage.addActor(InGameOptionsPopup(game.skin) { returnToMenu() }) }
-        root.add(btnOptions)
+
+        btnLogs = GameButton(Localization["game.logs"], game.skin)
+
+        // Кнопка закрытия — создаём один раз, добавляем на сцену, но скрываем
+        val btnCloseLogs = GameButton("X", game.skin)
+        btnCloseLogs.setSize(24f, 24f) // компактнее
+        btnCloseLogs.setPosition(300f, stage.viewport.worldHeight - 35f)
+        btnCloseLogs.isVisible = false // изначально скрыта
+        btnCloseLogs.onClick = {
+            logsVisible = false
+            btnCloseLogs.isVisible = false
+        }
+        stage.addActor(btnCloseLogs)
+
+        btnLogs.onClick = {
+            logsVisible = !logsVisible
+            btnCloseLogs.isVisible = logsVisible
+        }
+
+        root.add(btnOptions).padBottom(8f)
+        root.row()
+        root.add(btnLogs)
+
+        addLog("Игра началась")
     }
 
+
+    // добавляем окно логов
+    fun addLog(message: String) {
+        logMessages.add(message)
+        if (logMessages.size > maxLogs) {
+            logMessages.removeAt(0)
+        }
+    }
     private fun returnToMenu() {
         game.setScreen(MainMenuScreen(game))
         dispose()
@@ -55,14 +89,40 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
 
     // тут я пока сам не понимаю, что такое, но по названию скорее всего рендер картинки
     override fun render(delta: Float) {
+        batch.projectionMatrix = stage.camera.combined
         batch.begin()
-        batch.draw(bg, 0f, 0f, Gdx.graphics.width.toFloat(), Gdx.graphics.height.toFloat())
+        batch.draw(bg, 0f, 0f, 900f, 450f)
         batch.end()
 
         drawHealthHearts()
 
         stage.act(delta)
         stage.draw()
+
+        if (logsVisible) {
+            shapeRenderer.projectionMatrix = stage.camera.combined
+            shapeRenderer.begin(ShapeRenderer.ShapeType.Filled)
+            shapeRenderer.color = Color(0.1f, 0.1f, 0.12f, 0.85f)
+            shapeRenderer.rect(10f, stage.viewport.worldHeight - 220f, 300f, 180f)
+            shapeRenderer.end()
+
+            // Текст
+            batch.projectionMatrix = stage.camera.combined
+            batch.begin()
+            val font = game.skin.getFont("default-font")
+            val startX = 20f
+            var startY = stage.viewport.worldHeight - 60f
+            val lineHeight = font.lineHeight + 4f
+
+            font.draw(batch, Localization["game.logs.title"], startX, startY)
+            startY -= lineHeight
+
+            for (log in logMessages) {
+                font.draw(batch, "- $log", startX, startY)
+                startY -= lineHeight
+            }
+            batch.end()
+        }
     }
 
     /** Рисует шкалу здоровья игрока в правом верхнем углу виртуального экрана. */
