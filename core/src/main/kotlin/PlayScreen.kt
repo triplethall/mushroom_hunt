@@ -8,7 +8,10 @@ import com.badlogic.gdx.graphics.Texture
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.scenes.scene2d.Stage
+import com.badlogic.gdx.scenes.scene2d.ui.Label
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane
 import com.badlogic.gdx.scenes.scene2d.ui.Table
+import com.badlogic.gdx.utils.Timer
 import com.badlogic.gdx.utils.viewport.FitViewport
 
 
@@ -20,6 +23,12 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
     private val batch = SpriteBatch()
     private val shapeRenderer = ShapeRenderer()
     private val player = Player()
+    private var turnNumber = 1
+    private val turnLog = mutableListOf<String>()
+    private lateinit var logLabel: Label
+    private lateinit var moveButton: GameButton
+    private lateinit var logScrollPane: ScrollPane
+    private var opponentTurnTask: Timer.Task? = null
 
     // Переменные для логов
     private var logsVisible = false
@@ -48,6 +57,39 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
 
         val btnOptions = GameButton(Localization["game.options"], game.skin)
         btnOptions.onClick = { stage.addActor(InGameOptionsPopup(game.skin) { returnToMenu() }) }
+        root.add(btnOptions)
+
+        val moveBar = Table()
+        moveBar.setFillParent(true)
+        moveBar.bottom().center().padBottom(24f)
+        moveButton = GameButton(Localization["game.makeMove"], game.skin)
+        moveButton.onClick = { makePlayerMove() }
+        moveBar.add(moveButton).width(240f).height(64f)
+        stage.addActor(moveBar)
+
+        val logStyle = Label.LabelStyle(game.skin.get(Label.LabelStyle::class.java)).apply {
+            fontColor = Color.RED
+        }
+        logLabel = Label("", logStyle).apply { setWrap(true) }
+        logScrollPane = ScrollPane(logLabel, game.skin).apply {
+            setFadeScrollBars(false)
+            setScrollingDisabled(true, false)
+            isVisible = false
+        }
+
+        val rightColumn = Table()
+        rightColumn.setFillParent(true)
+        rightColumn.bottom().right().pad(16f)
+        val logButton = GameButton(Localization["game.logs"], game.skin)
+        logButton.onClick = {
+            logScrollPane.isVisible = !logScrollPane.isVisible
+            logButton.setText(Localization[if (logScrollPane.isVisible) "game.hideLogs" else "game.logs"])
+        }
+        rightColumn.add(logButton).width(180f).height(50f).right().row()
+        rightColumn.add(logScrollPane).width(240f).height(250f).padTop(12f).right().bottom()
+        stage.addActor(rightColumn)
+
+        addLogEntry(Localization["game.turnPlayer"].format(turnNumber))
 
         btnLogs = GameButton(Localization["game.logs"], game.skin)
 
@@ -85,6 +127,34 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
     private fun returnToMenu() {
         game.setScreen(MainMenuScreen(game))
         dispose()
+    }
+
+    /** Выполняет ход игрока и заглушку автоматического хода оппонента. */
+    private fun makePlayerMove() {
+        if (!moveButton.isVisible || moveButton.isDisabled) return
+
+        // Пока игровое действие игрока не добавлено: нажатие только завершает его ход.
+        moveButton.isVisible = false
+        moveButton.isDisabled = true
+        turnNumber++
+        addLogEntry(Localization["game.turnOpponent"].format(turnNumber))
+
+        // Заглушка хода оппонента. После короткой паузы очередь возвращается игроку.
+        opponentTurnTask = Timer.schedule(object : Timer.Task() {
+            override fun run() {
+                turnNumber++
+                addLogEntry(Localization["game.turnPlayer"].format(turnNumber))
+                moveButton.isDisabled = false
+                moveButton.isVisible = true
+            }
+        }, OPPONENT_TURN_DELAY_SECONDS)
+    }
+
+    private fun addLogEntry(entry: String) {
+        turnLog.add(entry)
+        logLabel.setText(turnLog.joinToString("\n"))
+        logScrollPane.layout()
+        logScrollPane.setScrollY(logScrollPane.maxY)
     }
 
     // тут я пока сам не понимаю, что такое, но по названию скорее всего рендер картинки
@@ -161,10 +231,15 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
     override fun resize(width: Int, height: Int) = stage.viewport.update(width, height, true)
 
     override fun dispose() {
+        opponentTurnTask?.cancel()
         stage.dispose()
         bg.dispose()
         batch.dispose()
         shapeRenderer.dispose()
+    }
+
+    private companion object {
+        const val OPPONENT_TURN_DELAY_SECONDS = 0.4f
     }
 
 }
