@@ -9,7 +9,6 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.scenes.scene2d.Stage
 import com.badlogic.gdx.scenes.scene2d.ui.Label
-import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import com.badlogic.gdx.utils.Timer
 import com.badlogic.gdx.utils.viewport.FitViewport
@@ -23,18 +22,10 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
     private val batch = SpriteBatch()
     private val shapeRenderer = ShapeRenderer()
     private val player = Player()
-    private var turnNumber = 1
-    private val turnLog = mutableListOf<String>()
-    private lateinit var logLabel: Label
+    private val leshy = Opponent()
+    private val mushroomBag = MushroomBag.createInitial()
     private lateinit var moveButton: GameButton
-    private lateinit var logScrollPane: ScrollPane
     private var opponentTurnTask: Timer.Task? = null
-
-    // Переменные для логов
-    private var logsVisible = false
-    private lateinit var btnLogs: GameButton
-    private val logMessages = mutableListOf<String>()
-    private val maxLogs = 5
 
     init {
         game.gameState.ingame = true
@@ -47,17 +38,28 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
 
     // функция показа
     override fun show() {
-        Gdx.input.inputProcessor = stage
+        Gdx.input.inputProcessor = stage // Оживляем кнопку
 
         val root = Table()
         root.setFillParent(true)
-        root.top().left()
-        root.pad(16f)
-        stage.addActor(root)
+        // -------------
+        root.bottom().left()
+        root.pad(16f) // внешний отступ от слова padded
+        // Тут мы делаем положение и отступ кнопки возврата в меню
+        stage.addActor(root) // Добавили кноаку полностью
+
 
         val btnOptions = GameButton(Localization["game.options"], game.skin)
         btnOptions.onClick = { stage.addActor(InGameOptionsPopup(game.skin) { returnToMenu() }) }
         root.add(btnOptions)
+
+        val healthHeadings = Table().apply {
+            setFillParent(true)
+            top().left().right().pad(16f)
+            add(Label(Localization["game.leshy"], game.skin)).left().expandX()
+            add(Label(Localization["game.player"], game.skin)).right()
+        }
+        stage.addActor(healthHeadings)
 
         val moveBar = Table()
         moveBar.setFillParent(true)
@@ -67,63 +69,9 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         moveBar.add(moveButton).width(240f).height(64f)
         stage.addActor(moveBar)
 
-        val logStyle = Label.LabelStyle(game.skin.get(Label.LabelStyle::class.java)).apply {
-            fontColor = Color.RED
-        }
-        logLabel = Label("", logStyle).apply { setWrap(true) }
-        logScrollPane = ScrollPane(logLabel, game.skin).apply {
-            setFadeScrollBars(false)
-            setScrollingDisabled(true, false)
-            isVisible = false
-        }
-
-        val rightColumn = Table()
-        rightColumn.setFillParent(true)
-        rightColumn.bottom().right().pad(16f)
-        val logButton = GameButton(Localization["game.logs"], game.skin)
-        logButton.onClick = {
-            logScrollPane.isVisible = !logScrollPane.isVisible
-            logButton.setText(Localization[if (logScrollPane.isVisible) "game.hideLogs" else "game.logs"])
-        }
-        rightColumn.add(logButton).width(180f).height(50f).right().row()
-        rightColumn.add(logScrollPane).width(240f).height(250f).padTop(12f).right().bottom()
-        stage.addActor(rightColumn)
-
-        addLogEntry(Localization["game.turnPlayer"].format(turnNumber))
-
-        btnLogs = GameButton(Localization["game.logs"], game.skin)
-
-        // Кнопка закрытия — создаём один раз, добавляем на сцену, но скрываем
-        val btnCloseLogs = GameButton("X", game.skin)
-        btnCloseLogs.setSize(24f, 24f) // компактнее
-        btnCloseLogs.setPosition(300f, stage.viewport.worldHeight - 35f)
-        btnCloseLogs.isVisible = false // изначально скрыта
-        btnCloseLogs.onClick = {
-            logsVisible = false
-            btnCloseLogs.isVisible = false
-        }
-        stage.addActor(btnCloseLogs)
-
-        btnLogs.onClick = {
-            logsVisible = !logsVisible
-            btnCloseLogs.isVisible = logsVisible
-        }
-
-        root.add(btnOptions).padBottom(8f)
-        root.row()
-        root.add(btnLogs)
-
-        addLog("Игра началась")
+        Gdx.app.log("MushroomBag", "Стартовый мешок: ${mushroomBag.describe()}")
     }
 
-
-    // добавляем окно логов
-    fun addLog(message: String) {
-        logMessages.add(message)
-        if (logMessages.size > maxLogs) {
-            logMessages.removeAt(0)
-        }
-    }
     private fun returnToMenu() {
         game.setScreen(MainMenuScreen(game))
         dispose()
@@ -136,85 +84,52 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         // Пока игровое действие игрока не добавлено: нажатие только завершает его ход.
         moveButton.isVisible = false
         moveButton.isDisabled = true
-        turnNumber++
-        addLogEntry(Localization["game.turnOpponent"].format(turnNumber))
-
         // Заглушка хода оппонента. После короткой паузы очередь возвращается игроку.
         opponentTurnTask = Timer.schedule(object : Timer.Task() {
             override fun run() {
-                turnNumber++
-                addLogEntry(Localization["game.turnPlayer"].format(turnNumber))
                 moveButton.isDisabled = false
                 moveButton.isVisible = true
             }
         }, OPPONENT_TURN_DELAY_SECONDS)
     }
 
-    private fun addLogEntry(entry: String) {
-        turnLog.add(entry)
-        logLabel.setText(turnLog.joinToString("\n"))
-        logScrollPane.layout()
-        logScrollPane.setScrollY(logScrollPane.maxY)
-    }
-
     // тут я пока сам не понимаю, что такое, но по названию скорее всего рендер картинки
     override fun render(delta: Float) {
         batch.projectionMatrix = stage.camera.combined
         batch.begin()
-        batch.draw(bg, 0f, 0f, 900f, 450f)
+        batch.draw(bg, 0f, 0f, stage.viewport.worldWidth, stage.viewport.worldHeight)
         batch.end()
 
         drawHealthHearts()
 
         stage.act(delta)
         stage.draw()
-
-        if (logsVisible) {
-            shapeRenderer.projectionMatrix = stage.camera.combined
-            shapeRenderer.begin(ShapeRenderer.ShapeType.Filled)
-            shapeRenderer.color = Color(0.1f, 0.1f, 0.12f, 0.85f)
-            shapeRenderer.rect(10f, stage.viewport.worldHeight - 220f, 300f, 180f)
-            shapeRenderer.end()
-
-            // Текст
-            batch.projectionMatrix = stage.camera.combined
-            batch.begin()
-            val font = game.skin.getFont("default-font")
-            val startX = 20f
-            var startY = stage.viewport.worldHeight - 60f
-            val lineHeight = font.lineHeight + 4f
-
-            font.draw(batch, Localization["game.logs.title"], startX, startY)
-            startY -= lineHeight
-
-            for (log in logMessages) {
-                font.draw(batch, "- $log", startX, startY)
-                startY -= lineHeight
-            }
-            batch.end()
-        }
     }
 
-    /** Рисует шкалу здоровья игрока в правом верхнем углу виртуального экрана. */
+    /** Рисует шкалы здоровья лешего слева и игрока справа. */
     private fun drawHealthHearts() {
         val heartSize = 12f
         val heartStep = 28f
         val totalWidth = (player.maxHealth - 1) * heartStep + heartSize * 2f
-        val startX = stage.viewport.worldWidth - totalWidth - 16f
-        val y = stage.viewport.worldHeight - heartSize * 2f - 16f
+        val y = stage.viewport.worldHeight - heartSize * 2f - 40f
 
         stage.viewport.apply()
         shapeRenderer.projectionMatrix = stage.camera.combined
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled)
-        for (index in 0 until player.maxHealth) {
-            shapeRenderer.color = if (index < player.health) {
+        drawHealthBar(16f, y, leshy.HP, leshy.maxHealth, heartStep, heartSize)
+        drawHealthBar(stage.viewport.worldWidth - totalWidth - 16f, y, player.health, player.maxHealth, heartStep, heartSize)
+        shapeRenderer.end()
+    }
+
+    private fun drawHealthBar(x: Float, y: Float, health: Int, maxHealth: Int, step: Float, size: Float) {
+        for (index in 0 until maxHealth) {
+            shapeRenderer.color = if (index < health) {
                 Color(0.88f, 0.12f, 0.16f, 1f)
             } else {
                 Color(0.28f, 0.22f, 0.22f, 0.85f)
             }
-            drawHeart(startX + index * heartStep, y, heartSize)
+            drawHeart(x + index * step, y, size)
         }
-        shapeRenderer.end()
     }
 
     /** Простая векторная форма сердца: два круглых лепестка и нижний кончик. */
