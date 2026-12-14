@@ -44,7 +44,7 @@ class StoryIntroScreen(private val game: Main) : ScreenAdapter() {
 
         val root = Table().apply {
             setFillParent(true)
-            center()
+            bottom()
             background(game.skin.newDrawable("white", 0.02f, 0.025f, 0.035f, 0.24f))
         }
 
@@ -69,15 +69,22 @@ class StoryIntroScreen(private val game: Main) : ScreenAdapter() {
 
         val content = Table().apply { center() }
         content.add(textPanel).center().row()
-        content.add(startButton).width(BUTTON_WIDTH).height(BUTTON_HEIGHT).padTop(12f).center()
 
         val navigation = Table()
         navigation.add(previousButton).size(ARROW_BUTTON_SIZE).padRight(ARROW_GAP)
         navigation.add(content).center()
         navigation.add(nextButton).size(ARROW_BUTTON_SIZE).padLeft(ARROW_GAP)
 
-        root.add(navigation).center().padTop(STORY_CONTENT_TOP_PADDING)
+        root.add(navigation).center().padBottom(STORY_CONTENT_BOTTOM_PADDING)
+
+        val startButtonLayer = Table().apply {
+            setFillParent(true)
+            center()
+        }
+        startButtonLayer.add(startButton).width(BUTTON_WIDTH).height(BUTTON_HEIGHT)
+
         stage.addActor(root)
+        stage.addActor(startButtonLayer)
         updateNavigation()
     }
 
@@ -218,7 +225,7 @@ class StoryIntroScreen(private val game: Main) : ScreenAdapter() {
         const val ARROW_IMAGE_WIDTH = 30f
         const val ARROW_IMAGE_HEIGHT = 60f
         const val ARROW_GAP = 12f
-        const val STORY_CONTENT_TOP_PADDING = 44f
+        const val STORY_CONTENT_BOTTOM_PADDING = 18f
         const val DISABLED_ARROW_ALPHA = 0.4f
         const val STORY_PAGE_COUNT = 5
         const val LESHY_REVEAL_PAGE = 1

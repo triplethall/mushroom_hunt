@@ -9,7 +9,6 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.scenes.scene2d.Stage
 import com.badlogic.gdx.scenes.scene2d.ui.Label
-import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import com.badlogic.gdx.utils.Timer
 import com.badlogic.gdx.utils.viewport.FitViewport
@@ -23,11 +22,9 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
     private val batch = SpriteBatch()
     private val shapeRenderer = ShapeRenderer()
     private val player = Player()
-    private var turnNumber = 1
-    private val turnLog = mutableListOf<String>()
-    private lateinit var logLabel: Label
+    private val leshy = Opponent()
+    private val mushroomBag = MushroomBag.createInitial()
     private lateinit var moveButton: GameButton
-    private lateinit var logScrollPane: ScrollPane
     private var opponentTurnTask: Timer.Task? = null
 
     init {
@@ -46,7 +43,7 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         val root = Table()
         root.setFillParent(true)
         // -------------
-        root.top().left()
+        root.bottom().left()
         root.pad(16f) // внешний отступ от слова padded
         // Тут мы делаем положение и отступ кнопки возврата в меню
         stage.addActor(root) // Добавили кноаку полностью
@@ -56,6 +53,14 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         btnOptions.onClick = { stage.addActor(InGameOptionsPopup(game.skin) { returnToMenu() }) }
         root.add(btnOptions)
 
+        val healthHeadings = Table().apply {
+            setFillParent(true)
+            top().left().right().pad(16f)
+            add(Label(Localization["game.leshy"], game.skin)).left().expandX()
+            add(Label(Localization["game.player"], game.skin)).right()
+        }
+        stage.addActor(healthHeadings)
+
         val moveBar = Table()
         moveBar.setFillParent(true)
         moveBar.bottom().center().padBottom(24f)
@@ -64,29 +69,7 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         moveBar.add(moveButton).width(240f).height(64f)
         stage.addActor(moveBar)
 
-        val logStyle = Label.LabelStyle(game.skin.get(Label.LabelStyle::class.java)).apply {
-            fontColor = Color.RED
-        }
-        logLabel = Label("", logStyle).apply { setWrap(true) }
-        logScrollPane = ScrollPane(logLabel, game.skin).apply {
-            setFadeScrollBars(false)
-            setScrollingDisabled(true, false)
-            isVisible = false
-        }
-
-        val rightColumn = Table()
-        rightColumn.setFillParent(true)
-        rightColumn.bottom().right().pad(16f)
-        val logButton = GameButton(Localization["game.logs"], game.skin)
-        logButton.onClick = {
-            logScrollPane.isVisible = !logScrollPane.isVisible
-            logButton.setText(Localization[if (logScrollPane.isVisible) "game.hideLogs" else "game.logs"])
-        }
-        rightColumn.add(logButton).width(180f).height(50f).right().row()
-        rightColumn.add(logScrollPane).width(240f).height(250f).padTop(12f).right().bottom()
-        stage.addActor(rightColumn)
-
-        addLogEntry(Localization["game.turnPlayer"].format(turnNumber))
+        Gdx.app.log("MushroomBag", "Стартовый мешок: ${mushroomBag.describe()}")
     }
 
     private fun returnToMenu() {
@@ -101,25 +84,13 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         // Пока игровое действие игрока не добавлено: нажатие только завершает его ход.
         moveButton.isVisible = false
         moveButton.isDisabled = true
-        turnNumber++
-        addLogEntry(Localization["game.turnOpponent"].format(turnNumber))
-
         // Заглушка хода оппонента. После короткой паузы очередь возвращается игроку.
         opponentTurnTask = Timer.schedule(object : Timer.Task() {
             override fun run() {
-                turnNumber++
-                addLogEntry(Localization["game.turnPlayer"].format(turnNumber))
                 moveButton.isDisabled = false
                 moveButton.isVisible = true
             }
         }, OPPONENT_TURN_DELAY_SECONDS)
-    }
-
-    private fun addLogEntry(entry: String) {
-        turnLog.add(entry)
-        logLabel.setText(turnLog.joinToString("\n"))
-        logScrollPane.layout()
-        logScrollPane.setScrollY(logScrollPane.maxY)
     }
 
     // тут я пока сам не понимаю, что такое, но по названию скорее всего рендер картинки
@@ -134,26 +105,30 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         stage.draw()
     }
 
-    /** Рисует шкалу здоровья игрока в правом верхнем углу виртуального экрана. */
+    /** Рисует шкалы здоровья лешего слева и игрока справа. */
     private fun drawHealthHearts() {
         val heartSize = 12f
         val heartStep = 28f
         val totalWidth = (player.maxHealth - 1) * heartStep + heartSize * 2f
-        val startX = stage.viewport.worldWidth - totalWidth - 16f
-        val y = stage.viewport.worldHeight - heartSize * 2f - 16f
+        val y = stage.viewport.worldHeight - heartSize * 2f - 40f
 
         stage.viewport.apply()
         shapeRenderer.projectionMatrix = stage.camera.combined
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled)
-        for (index in 0 until player.maxHealth) {
-            shapeRenderer.color = if (index < player.health) {
+        drawHealthBar(16f, y, leshy.HP, leshy.maxHealth, heartStep, heartSize)
+        drawHealthBar(stage.viewport.worldWidth - totalWidth - 16f, y, player.health, player.maxHealth, heartStep, heartSize)
+        shapeRenderer.end()
+    }
+
+    private fun drawHealthBar(x: Float, y: Float, health: Int, maxHealth: Int, step: Float, size: Float) {
+        for (index in 0 until maxHealth) {
+            shapeRenderer.color = if (index < health) {
                 Color(0.88f, 0.12f, 0.16f, 1f)
             } else {
                 Color(0.28f, 0.22f, 0.22f, 0.85f)
             }
-            drawHeart(startX + index * heartStep, y, heartSize)
+            drawHeart(x + index * step, y, size)
         }
-        shapeRenderer.end()
     }
 
     /** Простая векторная форма сердца: два круглых лепестка и нижний кончик. */
