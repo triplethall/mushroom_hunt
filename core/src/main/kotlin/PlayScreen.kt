@@ -95,8 +95,9 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
 
     // тут я пока сам не понимаю, что такое, но по названию скорее всего рендер картинки
     override fun render(delta: Float) {
+        batch.projectionMatrix = stage.camera.combined
         batch.begin()
-        batch.draw(bg, 0f, 0f, Gdx.graphics.width.toFloat(), Gdx.graphics.height.toFloat())
+        batch.draw(bg, 0f, 0f, stage.viewport.worldWidth, stage.viewport.worldHeight)
         batch.end()
 
         drawHealthHearts()
