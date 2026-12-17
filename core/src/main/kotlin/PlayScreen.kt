@@ -60,8 +60,10 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
     // ----------------------------
 
     override fun show() {
+        game.audio.playGame()
+        Gdx.input.inputProcessor = stage // Оживляем кнопку
 
-        Gdx.input.inputProcessor = stage
+        
 
         // Основная панель с кнопками
         val root = Table()
