@@ -143,6 +143,7 @@ class MainMenuScreen(private val game: Main) : ScreenAdapter() {
 
     // show() вызывается ОДИН раз при появлении экрана. Строим меню здесь.
     override fun show() {
+        game.audio.playMenu()
         // ГЛАВНАЯ ГРАБЛЯ libGDX: сцена сама ввод НЕ получает.
         // Пока мы не сказали «ввод идёт в stage» — кнопки мёртвые.
         Gdx.input.inputProcessor = stage

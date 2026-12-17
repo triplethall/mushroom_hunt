@@ -175,7 +175,12 @@ class StoryIntroScreen(private val game: Main) : ScreenAdapter() {
             // Сохраняем пропорции вытянутого PNG внутри квадратной области нажатия.
             imageCell.size(ARROW_IMAGE_WIDTH, ARROW_IMAGE_HEIGHT)
             addListener(object : ClickListener() {
-                override fun clicked(event: InputEvent?, x: Float, y: Float) = onClick()
+                override fun clicked(event: InputEvent?, x: Float, y: Float) {
+                    if (!isDisabled) {
+                        game.audio.playNavigationClick()
+                        onClick()
+                    }
+                }
             })
         }
 

@@ -32,6 +32,8 @@ class Main : Game() {
 
     //Жуть какая...
     lateinit var skin: Skin
+    lateinit var audio: GameAudio
+        private set
 
     // Текстуры пяти кнопок главного меню освобождаем вместе с игрой.
     private val menuButtonTextures = mutableListOf<Texture>()
@@ -47,6 +49,7 @@ class Main : Game() {
         // мог сразу просить тексты: Localization["menu.play"] и т.п.
         // Порядок важен: сначала словарь, потом экраны, которые из него читают.
         Localization.load()
+        audio = GameAudio()
 
         // Gdx.files.internal(...) — файл из папки ассетов (android/assets/).
         skin = Skin(Gdx.files.internal("ui/uiskin.json"))
@@ -134,6 +137,8 @@ class Main : Game() {
         // glClear — реально очистить экран этим цветом. Без этого будет «грязь» из прошлого кадра.
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
 
+        audio.update(Gdx.graphics.deltaTime)
+
         // super.render() — теперь рисует текущий экран (у нас — MainMenuScreen).
         super.render()
     }
@@ -141,6 +146,8 @@ class Main : Game() {
     // dispose() вызывается при выходе из игры. Освобождаем видеопамять.
     // Правило: кто создал ресурс (Texture, Skin, Batch) — тот и dispose().
     override fun dispose() {
+        audio.dispose()
+
         // Порядок смерти — обратный порядку рождения.
         // 1) Генератор шрифта: шрифт уже сгенерирован, TTF в памяти не нужен.
         //    Диспозить его ПОСЛЕ generateFont безопасно — шрифт хранит свою копию.

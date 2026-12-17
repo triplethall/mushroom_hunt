@@ -38,6 +38,7 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
 
     // функция показа
     override fun show() {
+        game.audio.playGame()
         Gdx.input.inputProcessor = stage // Оживляем кнопку
 
         val root = Table()

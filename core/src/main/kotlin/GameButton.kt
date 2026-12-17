@@ -2,6 +2,7 @@
 // Наследуемся от TextButton (кнопка с текстом из libGDX) и добавляем своё: onClick.
 package ru.triplethall.mushroomhunt
 
+import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.scenes.scene2d.InputEvent
 import com.badlogic.gdx.scenes.scene2d.ui.Skin
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton
@@ -32,7 +33,10 @@ class GameButton(text: String, skin: Skin, styleName: String = "default") : Text
             // clicked(event, x, y) — libGDX сам вызовет это при клике.
             // x, y — где случился клик относительно кнопки (могут пригодиться).
             override fun clicked(event: InputEvent?, x: Float, y: Float) {
-                onClick() // выполняем то, что нам положили в onClick
+                if (!isDisabled && isVisible) {
+                    (Gdx.app.applicationListener as? Main)?.audio?.playButtonClick()
+                    onClick() // выполняем то, что нам положили в onClick
+                }
             }
         })
     }

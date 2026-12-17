@@ -9,7 +9,7 @@ import com.badlogic.gdx.scenes.scene2d.Touchable
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener
 import com.badlogic.gdx.scenes.scene2d.ui.*
 import com.badlogic.gdx.Gdx
-class SettingsPopup(skin: Skin) : Table() {
+class SettingsPopup(skin: Skin, private val audio: GameAudio) : Table() {
     init {
         setFillParent(true) // занять весь экран (затемнение под окошком)
         // Затемняющий слой должен перехватывать касания вне карточки настроек.
@@ -21,9 +21,20 @@ class SettingsPopup(skin: Skin) : Table() {
 
 // Переключатель (чекбокс): включён/выключен. Сам ничего не делает — просто тумблер.
         val chkMute = CheckBox("  " + Localization["settings.mute"], skin)
+        chkMute.isChecked = audio.isMuted
 // Ползунок громкости: Slider(мин, макс, шаг, вертикальный?, скин)
         val sldVolume = Slider(0f, 100f, 1f, false, skin)
-        sldVolume.value = 70f // начальное положение ползунка
+        sldVolume.value = audio.volume * 100f
+        sldVolume.addListener(object : ChangeListener() {
+            override fun changed(event: ChangeEvent?, actor: Actor?) {
+                audio.setVolume(sldVolume.value / 100f)
+            }
+        })
+        chkMute.addListener(object : ChangeListener() {
+            override fun changed(event: ChangeEvent?, actor: Actor?) {
+                audio.setMuted(chkMute.isChecked)
+            }
+        })
 // Переключатель вибрации (для телефонов)
         val chkVibration = CheckBox("  " + Localization["settings.vibration"], skin)
 
