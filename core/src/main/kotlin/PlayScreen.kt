@@ -63,7 +63,7 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         game.audio.playGame()
         Gdx.input.inputProcessor = stage // Оживляем кнопку
 
-        
+
 
         // Основная панель с кнопками
         val root = Table()
@@ -223,6 +223,16 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         )
     }
 
+    // ----------------------------
+    // отображение названия гриба
+    // ----------------------------
+
+    private fun getMushroomName(mushroom: Mushroom?): String {
+        return mushroom?.let {
+            Localization[it.type.localizationKey]
+        } ?: "Грибов больше нет"
+    }
+
 
     // ----------------------------
     // Создание однотонной текстуры
@@ -271,7 +281,10 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         if (!moveButton.isVisible || moveButton.isDisabled) return
 
         isPlayerTurn = false
-        mushroomBag.takeOne()
+
+        val mushroom = mushroomBag.takeOne()
+        addLogEntry("Игрок достал: ${getMushroomName(mushroom)}")
+
         updateLogInfo()
         addLogEntry("Грибов осталось: ${mushroomBag.contents.size}")
         addLogEntry("Ход Лешего")
@@ -285,9 +298,14 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         opponentTurnTask = Timer.schedule(object : Timer.Task() {
 
             override fun run() {
+                val mushroom = mushroomBag.takeOne()
+                addLogEntry("Леший достал: ${getMushroomName(mushroom)}")
+
                 isPlayerTurn = true
                 updateLogInfo()
+                addLogEntry("Грибов осталось: ${mushroomBag.contents.size}")
                 addLogEntry("Ход игрока")
+
                 moveButton.isDisabled = false
                 moveButton.isVisible = true
             }
