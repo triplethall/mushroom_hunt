@@ -103,6 +103,7 @@ class Main : Game() {
 
         // У каждого пункта меню своя рамка с подходящей иллюстрацией.
         fun addMenuStyle(name: String, image: String) {
+
             val texture = Texture(Gdx.files.internal("buttons/$image"))
             menuButtonTextures.add(texture)
 
