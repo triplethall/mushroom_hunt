@@ -11,6 +11,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.scenes.scene2d.Stage
 import com.badlogic.gdx.scenes.scene2d.Touchable
+import com.badlogic.gdx.utils.Align
 import com.badlogic.gdx.scenes.scene2d.ui.Label
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane
 import com.badlogic.gdx.scenes.scene2d.ui.Table
@@ -40,12 +41,11 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
     private lateinit var logContent: Table
     private lateinit var logScroll: ScrollPane
     private lateinit var logButton: GameButton
-
+    private lateinit var remainingLabel: Label
+    private lateinit var turnLabel: Label
+    private var hideMushroomDetails = false
+    private var isPlayerTurn = true
     private lateinit var logBackground: Texture
-    private lateinit var logOverlayBackground: Texture
-
-    // История сообщений хранится в памяти на время игры.
-    private val logMessages = mutableListOf<String>()
 
     init {
         game.gameState.ingame = true
@@ -77,21 +77,14 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
 
         val buttonsTable = Table()
 
-        // Кнопка логов
         logButton = GameButton("Логи", game.skin)
-
         logButton.onClick = {
             logWindow.isVisible = !logWindow.isVisible
-
             if (logWindow.isVisible) {
-                logWindow.toFront()
+                hideMushroomDetails = true
+                updateLogInfo()
             }
         }
-
-        buttonsTable.add(logButton)
-            .width(110f)
-            .height(45f)
-            .padRight(8f)
 
         // Кнопка опций
         val btnOptions = GameButton(Localization["game.options"], game.skin)
@@ -106,6 +99,12 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
             .height(45f)
 
         root.add(buttonsTable).left().row()
+        val logButtonBar = Table().apply {
+            setFillParent(true)
+            bottom().right().pad(16f)
+        }
+        logButtonBar.add(logButton).width(110f).height(45f)
+        stage.addActor(logButtonBar)
 
 
         // ----------------------------
@@ -114,11 +113,10 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
 
         logContent = Table()
         logContent.top().left()
-
-        // Область прокрутки
-        logScroll = ScrollPane(logContent, game.skin)
-        logScroll.setScrollingDisabled(true, false)
-        logScroll.setFadeScrollBars(false)
+        logScroll = ScrollPane(logContent, game.skin).apply {
+            setScrollingDisabled(true, false)
+            setFadeScrollBars(false)
+        }
 
 
         // ----------------------------
@@ -127,20 +125,8 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
 
         logWindow = Table()
         logWindow.setFillParent(true)
-        logWindow.center()
-
-        // Затемнение игрового экрана
-        logOverlayBackground = createSolidTexture(
-            0f, 0f, 0f, 0.60f
-        )
-
-        logWindow.background = TextureRegionDrawable(
-            TextureRegion(logOverlayBackground)
-        )
-
-        // Окно перехватывает нажатия, не позволяя взаимодействовать
-        // с игровыми кнопками под ним.
-        logWindow.setTouchable(Touchable.enabled)
+        logWindow.align(Align.right).padRight(16f)
+        logWindow.setTouchable(Touchable.childrenOnly)
 
         // Фон самой панели
         logBackground = createSolidTexture(
@@ -156,39 +142,25 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         windowContent.pad(14f)
 
         // Заголовок
-        val title = Label("История событий", game.skin)
+        val title = Label("Логи", game.skin)
 
         windowContent.add(title)
             .left()
             .expandX()
 
-        // Кнопка закрытия
-        val closeButton = GameButton("×", game.skin)
-
-        closeButton.onClick = {
-            logWindow.isVisible = false
-        }
-
-        windowContent.add(closeButton)
-            .width(35f)
-            .height(35f)
-            .row()
+        windowContent.row()
 
         // Область с историей сообщений
-        windowContent.add(logScroll)
-            .colspan(2)
-            .width(520f)
-            .height(280f)
-            .padTop(10f)
+        windowContent.row()
+        remainingLabel = Label("", game.skin)
+        windowContent.add(remainingLabel).left().padTop(12f).row()
+        turnLabel = Label("", game.skin)
+        windowContent.add(turnLabel).left().padTop(8f).row()
+        windowContent.add(logScroll).width(300f).height(190f).padTop(10f)
 
         logWindow.add(windowContent)
 
-        // При запуске окно закрыто
         logWindow.isVisible = false
-
-
-        // Первая запись
-        addLog("Игра началась!")
 
 
         // ----------------------------
@@ -234,8 +206,13 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
 
         stage.addActor(moveBar)
 
+        updateLogInfo()
+        addLogEntry("В мешке: ${mushroomBag.describe()}")
+        addLogEntry("Грибов осталось: ${mushroomBag.contents.size}")
+        addLogEntry("Ход игрока")
 
-        // Окно логов добавляем последним, чтобы оно отображалось поверх игры.
+
+        // Постоянная панель истории событий справа.
         stage.addActor(logWindow)
 
         Gdx.app.log(
@@ -273,32 +250,6 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
     // Добавление записи в логи
     // ----------------------------
 
-    private fun addLog(message: String) {
-
-        // Сохраняем сообщение в памяти
-        logMessages.add(message)
-
-        // Создаём визуальную запись
-        val entry = Label(message, game.skin)
-
-        entry.setWrap(true)
-
-        logContent.add(entry)
-            .width(490f)
-            .left()
-            .padBottom(8f)
-            .row()
-
-        logContent.invalidateHierarchy()
-
-        // Перемещаем прокрутку к последнему сообщению
-        Gdx.app.postRunnable {
-            logScroll.layout()
-            logScroll.scrollPercentY = 1f
-        }
-    }
-
-
     // ----------------------------
     // Возврат в главное меню
     // ----------------------------
@@ -317,7 +268,11 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
 
         if (!moveButton.isVisible || moveButton.isDisabled) return
 
-        addLog("Ты сделал ход!")
+        isPlayerTurn = false
+        mushroomBag.takeOne()
+        updateLogInfo()
+        addLogEntry("Грибов осталось: ${mushroomBag.contents.size}")
+        addLogEntry("Ход Лешего")
 
         // Пока игровое действие игрока не добавлено:
         // нажатие только завершает его ход.
@@ -328,11 +283,30 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
         opponentTurnTask = Timer.schedule(object : Timer.Task() {
 
             override fun run() {
+                isPlayerTurn = true
+                updateLogInfo()
+                addLogEntry("Ход игрока")
                 moveButton.isDisabled = false
                 moveButton.isVisible = true
             }
 
         }, OPPONENT_TURN_DELAY_SECONDS)
+    }
+
+    private fun updateLogInfo() {
+        val details = if (hideMushroomDetails) "" else "\n${mushroomBag.describe()}"
+        remainingLabel.setText("Грибов осталось: ${mushroomBag.contents.size}$details")
+        turnLabel.setText(if (isPlayerTurn) "Ход: игрок" else "Ход: Леший")
+    }
+
+    private fun addLogEntry(message: String) {
+        val entry = Label(message, game.skin).apply { setWrap(true) }
+        logContent.add(entry).width(280f).left().padBottom(8f).row()
+        logContent.invalidateHierarchy()
+        Gdx.app.postRunnable {
+            logScroll.layout()
+            logScroll.scrollPercentY = 1f
+        }
     }
 
 
@@ -486,7 +460,6 @@ class PlayScreen(private val game: Main) : ScreenAdapter() {
 
         bg.dispose()
         logBackground.dispose()
-        logOverlayBackground.dispose()
 
         batch.dispose()
         shapeRenderer.dispose()

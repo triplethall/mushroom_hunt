@@ -17,7 +17,9 @@ enum class MushroomType(
 }
 
 /** Стартовый мешок: 3 белых, 2 поганки, 2 мухомора; порядок фиксирован после тасовки. */
-class MushroomBag private constructor(val contents: List<Mushroom>) {
+class MushroomBag private constructor(val contents: MutableList<Mushroom>) {
+
+    fun takeOne(): Mushroom? = if (contents.isEmpty()) null else contents.removeAt(0)
 
     fun describe(): String = MushroomType.values()
         .mapNotNull { type ->
@@ -32,7 +34,7 @@ class MushroomBag private constructor(val contents: List<Mushroom>) {
                 repeat(WHITE_COUNT) { add(Mushroom(MushroomType.WHITE)) }
                 repeat(TOADSTOOL_COUNT) { add(Mushroom(MushroomType.TOADSTOOL)) }
                 repeat(FLY_AGARIC_COUNT) { add(Mushroom(MushroomType.FLY_AGARIC)) }
-            }.shuffled()
+            }.shuffled().toMutableList()
             return MushroomBag(contents)
         }
 
